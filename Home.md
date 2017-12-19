@@ -12,6 +12,10 @@ Step 3: Add all the connection *.ini files into env/connections.ini.
 
 Step 4: Add the FIX message types and messages you want to test into env/DEFAULTMESSAGES.ini.
 
-Step 5: Setup a
+Step 5: Write test cases with script to start initiator and acceptor
+
+Step 6: Send message and receive messages using the messages defined in the env/DEFAULTMESSAGES.ini file.
+
+Step 7: The sent message is automatically created by the FIXRobot and the received message is automatically verified by the FIXRobot.
 
 
