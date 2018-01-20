@@ -1,21 +1,151 @@
-# FIXRobot
+# [](#header-1)FIXRobot
 
-FIXRobot is software to write testcases and test FIXEngine using FIX Protocol. FIXRobot can act as intitiator and acceptor/exchange. FIXRobot can send and receive FIX messages and will compare the actual messages with the expected messages. Usage: import FIXRobot
+## [](#header-2)FIXRobot is software to write test cases and test FIX applications based on FIX Protocol.
+### [](#header-3)
 
-Step 1: Identify and setup and incoming and outgoing FIX connection in your FIX Application to be tested.
+FIXRobot can act as intitiator and acceptor/exchange. FIXRobot can send and receive FIX messages and will compare the actual messages with the expected messages. For documentation please check the docs/index.html.  
 
-Step 2: Identify the protocol version you need to test and create the .ini file for your connection.
-        Eg: env/CLIENT-EXECUTOR-FIX50.ini
-            env/EXECUTOR-CLIENT-FIX50.ini
-
-Step 3: Add all the connection *.ini files into env/connections.ini.
-
-Step 4: Add the FIX message types and messages you want to test into env/DEFAULTMESSAGES.ini.
-
-Step 5: Write test cases with script to start initiator and acceptor
-
-Step 6: Send message and receive messages using the messages defined in the env/DEFAULTMESSAGES.ini file.
-
-Step 7: The sent message is automatically created by the FIXRobot and the received message is automatically verified by the FIXRobot.
+Usage: import FIXRobot  
 
 
+## [](#header-2)How to test a FIX based application using FIXRobot ?
+
+
+### [](#header-3)1. Setup your connections
+Identify and setup the incoming and outgoing FIX connections from your FIX Application to be tested.
+Identify the protocol version you need to test and create the .ini file for each of your FIX connection. 
+
+Eg: FIXRobot/env/CLIENT-EXECUTOR-FIX42.ini
+
+>[DEFAULT]  
+>ConnectionType=initiator  
+>BeginString=FIX.4.2  
+>SenderCompID=CLIENT  
+>TargetCompID=EXECUTOR  
+>HeartBtInt=180  
+>SocketConnectPort=9991  
+>SocketConnectHost=localhost  
+>ReconnectInterval=60  
+>...
+
+### [](#header-3)2. Define the outgoing and expected incoming message  
+Add the FIX message types and messages you want to test.  
+
+Eg: FIXRobot/env/DEFAULTMESSAGES.ini  
+>NewOrderSinglePass=NewOrderSingle,\|35=D\|$setField( ClOrdID )\|21=1\|55=IBM\|54=1\|$setField( SendingTime )\|$setField(TransactTime)\|40=2\|38=100\|44=10.50\|59=0\|
+
+>ExecutionReportAckPass=ExecutionReport,\|35=8\|$setField( ClOrdID,  IN, ClOrdID )\|$setField( OrderID )\|$setField( ExecID )\|20=0\|150=0\|39=0\|55=IBM\|38=100\|54=1\|44=10.50\|151=100\|14=0\|6=0.0\|
+
+>ExecutionReportFillPass=ExecutionReport,\|35=8\|$setField( ClOrdID,  IN, ClOrdID )\|$setField( OrderID )\|$setField( ExecID )\|20=0\|150=2\|39=2\|55=IBM\|38=100\|54=1\|44=10.50\|32=100\|31=10.50\|151=0\|14=100\|6=10.50\|
+
+### [](#header-3)3. Create test cases using FIXRobot
+Write test cases which will start initiator and/or acceptor to send and receive FIX messages.  
+
+Eg: FIXRobot/FIXRobot/tests/FIX42RobotUnitTest_ShouldPass.py  
+```python
+from FIXRobot import *
+import unittest
+...
+    #Positive test case for NewOrderSingle and Filled where fix message arguments are passed as template names.
+    def test_NewOrderSingleFilled_AsNames_ShouldPass(self):
+        returnValue = self.exch.clearMessageStore()
+        self.assertEqual(returnValue, True)
+        time.sleep(1)
+
+        returnValue = self.client.clearMessageStore()
+        self.assertEqual(returnValue, True)
+        time.sleep(1)
+        returnMessageInitiator = self.client.sendMessage("NewOrderSinglePass")
+        if returnMessageInitiator:
+            self.assertEqual(
+                returnMessageInitiator.getHeader().getField(35), "D")
+        time.sleep(1)
+        returnMessageAcceptor = self.exch.receiveMessage("NewOrderSinglePass")
+        if returnMessageAcceptor:
+            self.assertEqual(
+                returnMessageAcceptor.getHeader().getField(35), "D")
+        time.sleep(1)
+        returnMessageAcceptor = self.exch.sendMessage("ExecutionReportAckPass")
+        if returnMessageAcceptor:
+            self.assertEqual(
+                returnMessageAcceptor.getHeader().getField(35), "8")
+        time.sleep(1)
+        returnMessageInitiator = self.client.receiveMessage(
+            "ExecutionReportAckPass")
+        if returnMessageInitiator:
+
+            self.assertEqual(
+                returnMessageInitiator.getHeader().getField(35), "8")
+        time.sleep(1)
+        returnMessageAcceptor = self.exch.sendMessage(
+            "ExecutionReportFillPass")
+        if returnMessageAcceptor:
+            self.assertEqual(
+                returnMessageAcceptor.getHeader().getField(35), "8")
+        time.sleep(1)
+        returnMessageInitiator = self.client.receiveMessage(
+            "ExecutionReportFillPass")
+        if returnMessageInitiator:
+            self.assertEqual(
+                returnMessageInitiator.getHeader().getField(35), "8")
+        time.sleep(1)
+        returnValue = self.exch.logDumpMessageStore()
+        self.assertEqual(returnValue, True)
+        time.sleep(1)
+...
+```
+
+### [](#header-3)4. Execute the test cases
+Eg: FIX42RobotUnitTest_ShouldPass.py  
+```shell
+quickfixrobot:~/Python/FIXRobot/FIXRobot/tests$ python FIX42RobotUnitTest_ShouldPass.py
+/home/quickfixrobot/Python/FIXRobot
+test_NewOrderSingleFilled_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_NewOrderSingleFilled_AsStrings_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_NewOrderSingleOrderCancelReplaceRequest_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_NewOrderSingleOrderCancelRequest_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_OrderListAckFillReverse_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_OrderListAckFill_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_ResendRequest_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_TestRequestHeartBeatReverse_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_TestRequestHeartBeat_AsNames_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+test_getSenderAndTargetMsgSeqNum_ShouldPass (__main__.FIXRobotUnitTest) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 100.439s
+
+OK
+quickfixrobot:~/Python/FIXRobot/FIXRobot/tests$ 
+
+```
+
+### [](#header-3)5. Investigate test case failures
+In case if test case fails, investigate in FIXRobot logs.  
+Eg: FIXRobot/FIXRobot/fixrobot.log  
+```log
+...
+2018-01-07 11:12:51,167 root         DEBUG    Difference Found True
+2018-01-07 11:12:51,167 root         DEBUG    MessageType: Received D == D Expecting
+2018-01-07 11:12:51,167 root         DEBUG    FIXTag-35: Received D == D Expecting
+2018-01-07 11:12:51,167 root         DEBUG    FIXTag-11: Present
+2018-01-07 11:12:51,167 root         DEBUG    FIXTag-21: Received 1 == 1 Expecting
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-55: Received IBM != AAPL Expecting
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-54: Received 1 == 1 Expecting
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-52: Present
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-60: Present
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-40: Received 2 == 2 Expecting
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-38: Received 100 != 200 Expecting
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-44: Received 10.50 == 10.50 Expecting
+2018-01-07 11:12:51,168 root         DEBUG    FIXTag-59: Received 0 == 0 Expecting
+2018-01-07 11:12:51,169 root         DEBUG    Received message is not same as expected message
+...
+```
+
+FIXRobot License: GGPLv3+ GNU GPL version 3 or later as mentioned in FIXRobot/LICENSE file.  
+GGPLv3+ GNU GPL version 3 or later license online: <http://gnu.org/licenses/gpl.html>.  
+Download: <https://github.com/quickfixrobot/FIXRobot/>  
+Reporting bugs: <https://github.com/quickfixrobot/FIXRobot/issues>  
+For enhancements, contributions, collabaration or any questions please contact at <quickfixrobot@gmail.com>  
+For any issues or enhacements you can also enter the issues in github  
+Author: Written by Anand P. Subramanian.  
+Copyright: FIXRobot  Copyright (C) 2016  Anand P. Subramanian.  
